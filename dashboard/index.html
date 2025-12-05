@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Home Energy Monitor</title>
+    <link rel="stylesheet" href="css/dashboard.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+    <!-- Sidebar Navigation -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">⚡</span>
+                <span class="logo-text">EnergyMon</span>
+            </div>
+        </div>
+
+        <ul class="nav-menu">
+            <li><a href="#" class="nav-link active" data-page="dashboard"><span class="nav-icon">📊</span> Dashboard</a></li>
+            <li><a href="#" class="nav-link" data-page="rooms"><span class="nav-icon">🏠</span> Rooms</a></li>
+            <li><a href="#" class="nav-link" data-page="analytics"><span class="nav-icon">📈</span> Analytics</a></li>
+            <li><a href="#" class="nav-link" data-page="billing"><span class="nav-icon">💰</span> Billing</a></li>
+            <li><a href="#" class="nav-link" data-page="alerts"><span class="nav-icon">🔔</span> Alerts</a></li>
+            <li><a href="#" class="nav-link" data-page="settings"><span class="nav-icon">⚙️</span> Settings</a></li>
+        </ul>
+
+        <div class="sidebar-footer">
+            <div class="connection-status">
+                <span class="status-dot connected"></span>
+                <span id="connection-text">Connected</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <button class="menu-toggle" id="menu-toggle">☰</button>
+                <h1 id="page-title">Dashboard</h1>
+            </div>
+            <div class="header-right">
+                <div class="current-time">
+                    <span id="current-date">--</span>
+                    <span id="current-time">--:--</span>
+                </div>
+                <div class="alert-badge" id="alert-badge">
+                    <span class="badge-icon">🔔</span>
+                    <span class="badge-count" id="alert-count">0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dashboard Page -->
+        <div class="page active" id="dashboard-page">
+            <!-- Summary Cards -->
+            <div class="summary-cards">
+                <div class="card summary-card power-card">
+                    <div class="card-icon">⚡</div>
+                    <div class="card-content">
+                        <div class="card-value" id="total-power">0</div>
+                        <div class="card-label">Current Power (W)</div>
+                    </div>
+                    <div class="card-trend up" id="power-trend">
+                        <span>↑ 5%</span>
+                    </div>
+                </div>
+
+                <div class="card summary-card energy-card">
+                    <div class="card-icon">🔋</div>
+                    <div class="card-content">
+                        <div class="card-value" id="today-energy">0.00</div>
+                        <div class="card-label">Today's Energy (kWh)</div>
+                    </div>
+                    <div class="card-trend down">
+                        <span>↓ 3%</span>
+                    </div>
+                </div>
+
+                <div class="card summary-card cost-card">
+                    <div class="card-icon">💵</div>
+                    <div class="card-content">
+                        <div class="card-value" id="today-cost">0.00</div>
+                        <div class="card-label">Today's Cost (PKR)</div>
+                    </div>
+                </div>
+
+                <div class="card summary-card voltage-card">
+                    <div class="card-icon">🔌</div>
+                    <div class="card-content">
+                        <div class="card-value" id="voltage">220</div>
+                        <div class="card-label">Voltage (V)</div>
+                    </div>
+                    <div class="card-status" id="peak-status">Normal</div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="charts-row">
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <h3>Real-Time Power</h3>
+                        <select id="power-chart-range">
+                            <option value="1">Last 1 min</option>
+                            <option value="5" selected>Last 5 min</option>
+                            <option value="15">Last 15 min</option>
+                        </select>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="power-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <h3>Room Distribution</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="room-pie-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rooms Overview -->
+            <div class="card rooms-overview">
+                <div class="card-header">
+                    <h3>Rooms Overview</h3>
+                    <a href="#" class="view-all" data-page="rooms">View All →</a>
+                </div>
+                <div class="rooms-grid" id="rooms-grid">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Top Consumers -->
+            <div class="card top-consumers">
+                <div class="card-header">
+                    <h3>Top Energy Consumers</h3>
+                </div>
+                <div class="consumers-list" id="consumers-list">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Rooms Page -->
+        <div class="page" id="rooms-page">
+            <div class="rooms-detail-grid" id="rooms-detail-grid">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Analytics Page -->
+        <div class="page" id="analytics-page">
+            <div class="analytics-grid">
+                <div class="card chart-card full-width">
+                    <div class="card-header">
+                        <h3>Hourly Power Profile</h3>
+                    </div>
+                    <div class="chart-container large">
+                        <canvas id="hourly-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <h3>Weekly Energy Usage</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="weekly-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <h3>Monthly Trends</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="monthly-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Energy Tips -->
+            <div class="card tips-card">
+                <div class="card-header">
+                    <h3>💡 Energy Saving Tips</h3>
+                </div>
+                <div class="tips-list" id="tips-list">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Billing Page -->
+        <div class="page" id="billing-page">
+            <div class="billing-overview">
+                <div class="card billing-card">
+                    <div class="billing-header">
+                        <h3>Current Billing Period</h3>
+                        <span class="billing-period" id="billing-period">--</span>
+                    </div>
+                    <div class="billing-stats">
+                        <div class="billing-stat">
+                            <div class="stat-value" id="current-usage">0.00</div>
+                            <div class="stat-label">kWh Used</div>
+                        </div>
+                        <div class="billing-stat highlight">
+                            <div class="stat-value" id="current-bill">0.00</div>
+                            <div class="stat-label">PKR Current Bill</div>
+                        </div>
+                        <div class="billing-stat">
+                            <div class="stat-value" id="estimated-bill">0.00</div>
+                            <div class="stat-label">PKR Estimated Total</div>
+                        </div>
+                    </div>
+                    <div class="billing-progress">
+                        <div class="progress-label">
+                            <span>Days Elapsed</span>
+                            <span id="days-progress">0/30</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="days-progress-bar"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card rate-card">
+                    <h3>Rate Information</h3>
+                    <div class="rate-info">
+                        <div class="rate-item">
+                            <span>Standard Rate</span>
+                            <span id="standard-rate">25.00 PKR/kWh</span>
+                        </div>
+                        <div class="rate-item">
+                            <span>Peak Rate (6PM-10PM)</span>
+                            <span id="peak-rate">37.50 PKR/kWh</span>
+                        </div>
+                        <div class="rate-item current-rate">
+                            <span>Current Rate</span>
+                            <span id="current-rate">25.00 PKR/kWh</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card chart-card">
+                <div class="card-header">
+                    <h3>Daily Cost Breakdown</h3>
+                </div>
+                <div class="chart-container">
+                    <canvas id="cost-chart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts Page -->
+        <div class="page" id="alerts-page">
+            <div class="alerts-header">
+                <h2>System Alerts</h2>
+                <button class="btn btn-secondary" id="mark-all-read">Mark All Read</button>
+            </div>
+            <div class="alerts-list" id="alerts-list">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Settings Page -->
+        <div class="page" id="settings-page">
+            <div class="settings-grid">
+                <div class="card settings-card">
+                    <h3>Electricity Rates</h3>
+                    <div class="settings-form">
+                        <div class="form-group">
+                            <label>Standard Rate (per kWh)</label>
+                            <input type="number" id="setting-rate" value="25.00" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label>Peak Hour Multiplier</label>
+                            <input type="number" id="setting-peak-multiplier" value="1.5" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label>Currency</label>
+                            <select id="setting-currency">
+                                <option value="PKR" selected>PKR (Pakistani Rupee)</option>
+                                <option value="USD">USD (US Dollar)</option>
+                                <option value="EUR">EUR (Euro)</option>
+                                <option value="GBP">GBP (British Pound)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card settings-card">
+                    <h3>Alert Thresholds</h3>
+                    <div class="settings-form">
+                        <div class="form-group">
+                            <label>High Power Alert (Watts)</label>
+                            <input type="number" id="setting-threshold" value="5000">
+                        </div>
+                        <div class="form-group">
+                            <label>Email Notifications</label>
+                            <label class="switch">
+                                <input type="checkbox" id="setting-email">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card settings-card">
+                    <h3>Display Settings</h3>
+                    <div class="settings-form">
+                        <div class="form-group">
+                            <label>Theme</label>
+                            <select id="setting-theme">
+                                <option value="dark" selected>Dark</option>
+                                <option value="light">Light</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Update Interval (seconds)</label>
+                            <input type="number" id="setting-interval" value="2" min="1" max="10">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card settings-card full-width">
+                    <h3>API Connection</h3>
+                    <div class="settings-form">
+                        <div class="form-group">
+                            <label>Backend URL</label>
+                            <input type="text" id="setting-api-url" value="http://localhost:5000">
+                        </div>
+                        <div class="form-row">
+                            <button class="btn btn-primary" id="test-connection">Test Connection</button>
+                            <button class="btn btn-success" id="save-settings">Save Settings</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/dashboard.js"></script>
+</body>
+</html>
